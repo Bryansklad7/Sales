@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Registro de Ventas</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    background: #f4f5f7;
+    color: #1d2330;
+  }
+  header { background: #1d2330; color: #fff; padding: 16px 20px; }
+  header h1 { margin: 0; font-size: 20px; }
+
+  nav { display: flex; gap: 8px; padding: 12px 20px; background: #fff; border-bottom: 1px solid #e2e5ea; }
+  nav button { flex: 1; padding: 10px; border: 1px solid #d0d4db; border-radius: 8px; background: #fff; font-size: 15px; cursor: pointer; }
+  nav button.activo { background: #1d2330; color: #fff; border-color: #1d2330; }
+
+  main { max-width: 560px; margin: 20px auto; padding: 0 16px 40px; }
+  .tarjeta { background: #fff; border-radius: 12px; padding: 22px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .oculto { display: none; }
+  h2 { margin: 0 0 16px; font-size: 20px; }
+  h3 { margin: 0 0 12px; font-size: 16px; }
+
+  label { display: block; font-weight: 600; margin-bottom: 8px; }
+  input { width: 100%; padding: 12px; font-size: 18px; border: 1px solid #c4c9d1; border-radius: 8px; }
+  #respuesta { font-size: 28px; text-align: center; }
+
+  .botones { display: flex; gap: 10px; margin-top: 18px; }
+  .botones button, #btn-empezar { flex: 1; padding: 14px; font-size: 16px; border-radius: 8px; border: 1px solid #c4c9d1; background: #fff; cursor: pointer; }
+  #btn-empezar { width: 100%; margin-top: 18px; }
+  button.principal { background: #1a7f4b; border-color: #1a7f4b; color: #fff; font-weight: 600; }
+
+  .progreso { color: #5b6472; font-size: 14px; margin: 0 0 14px; }
+  .pregunta { font-size: 22px; margin-bottom: 14px; }
+  .aviso { background: #fff4e0; color: #8a5300; padding: 10px; border-radius: 8px; font-size: 14px; }
+  .error { color: #c62828; font-size: 14px; min-height: 18px; margin: 8px 0 0; }
+  .mensaje { background: #e6f4ec; color: #1a7f4b; padding: 10px; border-radius: 8px; font-size: 14px; }
+
+  #lista-confirmar { list-style: none; padding: 0; margin: 0; }
+  #lista-confirmar li { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #eceef2; font-size: 17px; }
+
+  .totales { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+  .total { background: #f4f5f7; border-radius: 10px; padding: 14px; text-align: center; }
+  .total span { display: block; font-size: 13px; color: #5b6472; }
+  .total strong { font-size: 26px; }
+  .nota { color: #5b6472; font-size: 14px; margin: 14px 0 0; }
+
+  .tabla-contenedor { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 8px 4px; text-align: right; border-bottom: 1px solid #eceef2; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  td button { display: block; margin-left: auto; border: none; background: none; color: #1f5fbf; cursor: pointer; font-size: 13px; padding: 2px 0; }
+  td button.borrar { color: #c62828; }
+</style>
+</head>
+<body>
+
+<header><h1>Registro de Ventas</h1></header>
+
+<nav>
+  <button id="tab-registro" class="activo">Registrar día</button>
+  <button id="tab-resumen">Resumen del mes</button>
+</nav>
+
+<main>
+  <!-- Pantalla 1: elegir la fecha -->
+  <section id="pantalla-inicio" class="tarjeta">
+    <h2>Registro del día</h2>
+    <label for="fecha">Fecha</label>
+    <input type="date" id="fecha">
+    <p id="aviso-existente" class="aviso oculto">Este día ya tiene un registro. Si sigues, se va a reemplazar.</p>
+    <p id="error-fecha" class="error"></p>
+    <button id="btn-empezar" class="principal">Empezar</button>
+  </section>
+
+  <!-- Pantalla 2: una pregunta a la vez -->
+  <section id="pantalla-pregunta" class="tarjeta oculto">
+    <p id="progreso" class="progreso"></p>
+    <form id="form-pregunta" novalidate>
+      <label id="texto-pregunta" class="pregunta" for="respuesta"></label>
+      <input type="number" id="respuesta" min="0" inputmode="decimal">
+      <p id="error" class="error"></p>
+      <div class="botones">
+        <button type="button" id="btn-atras">Atrás</button>
+        <button type="submit" class="principal">Siguiente</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- Pantalla 3: revisar antes de guardar -->
+  <section id="pantalla-confirmar" class="tarjeta oculto">
+    <h2>Revisa antes de guardar</h2>
+    <p id="fecha-confirmar" class="progreso"></p>
+    <ul id="lista-confirmar"></ul>
+    <div class="botones">
+      <button id="btn-corregir">Corregir</button>
+      <button id="btn-guardar" class="principal">Guardar</button>
+    </div>
+  </section>
+
+  <!-- Pantalla 4: totales del mes -->
+  <section id="pantalla-resumen" class="oculto">
+    <p id="mensaje" class="mensaje oculto"></p>
+    <div class="tarjeta">
+      <label for="mes">Mes</label>
+      <input type="month" id="mes">
+      <div id="totales" class="totales"></div>
+      <p id="dias-registrados" class="nota"></p>
+    </div>
+    <div class="tarjeta">
+      <h3>Días registrados</h3>
+      <div class="tabla-contenedor">
+        <table>
+          <thead>
+            <tr><th>Fecha</th><th>Cel.</th><th>Tab.</th><th>Int.</th><th>Acces.</th><th></th></tr>
+          </thead>
+          <tbody id="tabla-dias"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+// =====================================================
+// 1. CONFIGURACIÓN
+// Las preguntas que hace la app, en orden.
+// "dinero: true" quiere decir que se responde en dólares.
+// =====================================================
+const PREGUNTAS = [
+  { campo: "celulares",  nombre: "Celulares",     texto: "¿Cuántos celulares vendiste?",       dinero: false },
+  { campo: "tablets",    nombre: "Tablets",       texto: "¿Cuántas tablets vendiste?",         dinero: false },
+  { campo: "internet",   nombre: "Home Internet", texto: "¿Cuántos Home Internet vendiste?",   dinero: false },
+  { campo: "accesorios", nombre: "Accesorios",    texto: "¿Cuánto vendiste en accesorios? (en dólares)", dinero: true },
+];
+
+// Nombre con el que se guardan los datos en el navegador
+const CLAVE = "registro-ventas";
+
+
+// =====================================================
+// 2. GUARDAR Y LEER LOS DATOS (localStorage)
+// Todo queda en un solo objeto, una entrada por día:
+// { "2026-11-25": { celulares: 2, tablets: 1, internet: 1, accesorios: 45.5 }, ... }
+// =====================================================
+function leerVentas() {
+  return JSON.parse(localStorage.getItem(CLAVE)) || {};
+}
+
+function guardarVentas(ventas) {
+  localStorage.setItem(CLAVE, JSON.stringify(ventas));
+}
+
+
+// =====================================================
+// 3. FECHAS Y FORMATOS
+// =====================================================
+
+// Fecha de hoy como "AAAA-MM-DD" con la hora local.
+// No uso toISOString() porque esa usa hora UTC, y en Utah por la noche ya daría el día siguiente.
+function hoy() {
+  const d = new Date();
+  const mes = String(d.getMonth() + 1).padStart(2, "0");
+  const dia = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${mes}-${dia}`;
+}
+
+// Convierte "2026-11-25" en una fecha local (new Date("2026-11-25") la toma como UTC y puede mostrar el día anterior)
+function fechaLocal(texto) {
+  const [anio, mes, dia] = texto.split("-").map(Number);
+  return new Date(anio, mes - 1, dia || 1);
+}
+
+function fechaLarga(texto) {
+  return fechaLocal(texto).toLocaleDateString("es", { weekday: "long", day: "numeric", month: "long" });
+}
+
+function fechaCorta(texto) {
+  return fechaLocal(texto).toLocaleDateString("es", { weekday: "short", day: "numeric" });
+}
+
+function nombreMes(texto) {
+  return fechaLocal(texto).toLocaleDateString("es", { month: "long", year: "numeric" });
+}
+
+// Muestra el valor como dólares o como número normal, según la pregunta
+function formatear(pregunta, valor) {
+  if (pregunta.dinero) {
+    return valor.toLocaleString("en-US", { style: "currency", currency: "USD" });
+  }
+  return String(valor);
+}
+
+
+// =====================================================
+// 4. CAMBIAR DE PANTALLA
+// =====================================================
+const $ = (id) => document.getElementById(id);
+
+function mostrar(idPantalla) {
+  document.querySelectorAll("main > section").forEach((s) => s.classList.add("oculto"));
+  $(idPantalla).classList.remove("oculto");
+}
+
+function marcarTab(idTab) {
+  $("tab-registro").classList.toggle("activo", idTab === "tab-registro");
+  $("tab-resumen").classList.toggle("activo", idTab === "tab-resumen");
+}
+
+
+// =====================================================
+// 5. REGISTRO DEL DÍA (pantallas 1, 2 y 3)
+// =====================================================
+let fechaActual = null; // el día que se está registrando
+let paso = 0;           // en qué pregunta vamos (0 a 3)
+let respuestas = {};    // lo que el agente va contestando
+
+// Pantalla 1: elegir fecha
+function irAInicio(fecha = hoy()) {
+  $("fecha").value = fecha;
+  $("fecha").max = hoy();
+  $("error-fecha").textContent = "";
+  revisarFecha();
+  mostrar("pantalla-inicio");
+  marcarTab("tab-registro");
+}
+
+// Si ese día ya tiene registro, avisa que se va a reemplazar
+function revisarFecha() {
+  const existe = leerVentas()[$("fecha").value] !== undefined;
+  $("aviso-existente").classList.toggle("oculto", !existe);
+}
+
+// Empieza las preguntas para una fecha (si ya había datos, aparecen ya escritos)
+function empezar(fecha) {
+  fechaActual = fecha;
+  respuestas = { ...(leerVentas()[fecha] || {}) };
+  paso = 0;
+  marcarTab("tab-registro");
+  mostrarPregunta();
+}
+
+// Pantalla 2: muestra la pregunta en la que vamos
+function mostrarPregunta() {
+  const p = PREGUNTAS[paso];
+  $("progreso").textContent = `${fechaLarga(fechaActual)} · Pregunta ${paso + 1} de ${PREGUNTAS.length}`;
+  $("texto-pregunta").textContent = p.texto;
+  $("respuesta").step = p.dinero ? "0.01" : "1";
+  $("respuesta").value = respuestas[p.campo] ?? "";
+  $("error").textContent = "";
+  $("btn-atras").textContent = paso === 0 ? "Cancelar" : "Atrás";
+  mostrar("pantalla-pregunta");
+  $("respuesta").focus();
+}
+
+// Revisa la respuesta, la guarda en memoria y pasa a la siguiente pregunta
+function siguiente() {
+  const p = PREGUNTAS[paso];
+  const texto = $("respuesta").value.trim();
+  const valor = Number(texto);
+
+  if (texto === "" || isNaN(valor) || valor < 0) {
+    $("error").textContent = "Escribe un número (0 si no vendiste nada).";
+    return;
+  }
+  if (!p.dinero && !Number.isInteger(valor)) {
+    $("error").textContent = "Aquí va un número entero.";
+    return;
+  }
+
+  respuestas[p.campo] = p.dinero ? Math.round(valor * 100) / 100 : valor;
+  paso++;
+
+  if (paso < PREGUNTAS.length) {
+    mostrarPregunta();
+  } else {
+    mostrarConfirmacion();
+  }
+}
+
+function atras() {
+  if (paso === 0) {
+    irAInicio(fechaActual);
+  } else {
+    paso--;
+    mostrarPregunta();
+  }
+}
+
+// Pantalla 3: resumen del día antes de guardar
+function mostrarConfirmacion() {
+  $("fecha-confirmar").textContent = fechaLarga(fechaActual);
+  $("lista-confirmar").innerHTML = PREGUNTAS.map((p) =>
+    `<li><span>${p.nombre}</span><strong>${formatear(p, respuestas[p.campo])}</strong></li>`
+  ).join("");
+  mostrar("pantalla-confirmar");
+}
+
+function guardar() {
+  const ventas = leerVentas();
+  ventas[fechaActual] = respuestas;
+  guardarVentas(ventas);
+
+  $("mes").value = fechaActual.slice(0, 7); // abre el resumen en el mes de ese día
+  mostrarResumen(`Se guardó el registro del ${fechaLarga(fechaActual)}.`);
+}
+
+
+// =====================================================
+// 6. RESUMEN DEL MES (pantalla 4)
+// =====================================================
+function mostrarResumen(mensaje = "") {
+  if (!$("mes").value) $("mes").value = hoy().slice(0, 7);
+  const mes = $("mes").value; // "2026-11"
+  const ventas = leerVentas();
+
+  // Solo los días de ese mes, ordenados
+  const dias = Object.keys(ventas).filter((f) => f.startsWith(mes)).sort();
+
+  // Sumar cada producto
+  const totales = {};
+  PREGUNTAS.forEach((p) => (totales[p.campo] = 0));
+  dias.forEach((f) => {
+    PREGUNTAS.forEach((p) => (totales[p.campo] += ventas[f][p.campo] || 0));
+  });
+
+  // Tarjetas con los totales
+  $("totales").innerHTML = PREGUNTAS.map((p) =>
+    `<div class="total"><span>${p.nombre}</span><strong>${formatear(p, totales[p.campo])}</strong></div>`
+  ).join("");
+
+  $("dias-registrados").textContent =
+    `${dias.length} ${dias.length === 1 ? "día registrado" : "días registrados"} en ${nombreMes(mes)}.`;
+
+  // Tabla con cada día
+  if (dias.length === 0) {
+    $("tabla-dias").innerHTML = `<tr><td colspan="6">No hay registros en este mes.</td></tr>`;
+  } else {
+    $("tabla-dias").innerHTML = dias.map((f) => `
+      <tr>
+        <td>${fechaCorta(f)}</td>
+        ${PREGUNTAS.map((p) => `<td>${formatear(p, ventas[f][p.campo] || 0)}</td>`).join("")}
+        <td>
+          <button data-accion="editar" data-fecha="${f}">Editar</button>
+          <button data-accion="borrar" data-fecha="${f}" class="borrar">Borrar</button>
+        </td>
+      </tr>`).join("");
+  }
+
+  $("mensaje").textContent = mensaje;
+  $("mensaje").classList.toggle("oculto", mensaje === "");
+
+  mostrar("pantalla-resumen");
+  marcarTab("tab-resumen");
+}
+
+function borrarDia(fecha) {
+  if (!confirm(`¿Borrar el registro del ${fechaLarga(fecha)}?`)) return;
+  const ventas = leerVentas();
+  delete ventas[fecha];
+  guardarVentas(ventas);
+  mostrarResumen();
+}
+
+
+// =====================================================
+// 7. CONECTAR LOS BOTONES
+// =====================================================
+$("tab-registro").addEventListener("click", () => irAInicio());
+$("tab-resumen").addEventListener("click", () => mostrarResumen());
+
+$("fecha").addEventListener("change", revisarFecha);
+$("btn-empezar").addEventListener("click", () => {
+  const fecha = $("fecha").value;
+  if (!fecha) {
+    $("error-fecha").textContent = "Elige una fecha.";
+    return;
+  }
+  if (fecha > hoy()) {
+    $("error-fecha").textContent = "No se puede registrar un día que todavía no ha pasado.";
+    return;
+  }
+  empezar(fecha);
+});
+
+// El formulario permite pasar a la siguiente pregunta con Enter
+$("form-pregunta").addEventListener("submit", (e) => {
+  e.preventDefault();
+  siguiente();
+});
+$("btn-atras").addEventListener("click", atras);
+
+$("btn-corregir").addEventListener("click", () => {
+  paso = 0;
+  mostrarPregunta();
+});
+$("btn-guardar").addEventListener("click", guardar);
+
+$("mes").addEventListener("change", () => mostrarResumen());
+
+// Botones de cada fila de la tabla
+$("tabla-dias").addEventListener("click", (e) => {
+  const { accion, fecha } = e.target.dataset;
+  if (accion === "editar") empezar(fecha);
+  if (accion === "borrar") borrarDia(fecha);
+});
+
+// Al abrir la página, empieza en el registro de hoy
+irAInicio();
+</script>
+</body>
+</html>
